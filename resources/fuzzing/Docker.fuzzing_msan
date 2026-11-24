@@ -3,7 +3,7 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt -y -q update
-RUN apt -y -q install llvm-16 clang-16 lld-16
+RUN apt -y -q install llvm-18 clang-18 lld-18
 RUN apt -y -q install cargo rustc
 
 RUN apt -y -q install build-essential cmake ninja-build pkg-config git
@@ -11,13 +11,13 @@ RUN apt -y -q install build-essential cmake ninja-build pkg-config git
 RUN mkdir /llvm-msan
 WORKDIR /llvm-msan
 
-RUN git clone -b llvmorg-16.0.6 --depth 1 https://github.com/llvm/llvm-project.git
+RUN git clone -b llvmorg-18.1.8 --depth 1 https://github.com/llvm/llvm-project.git
 WORKDIR /llvm-msan/llvm-project
 
 RUN cmake -GNinja -S llvm -B build-llvm                                     \
-    -DCMAKE_C_COMPILER=clang-16                                             \
-    -DCMAKE_CXX_COMPILER=clang++-16                                         \
-    -DLLVM_USE_LINKER=lld-16                                                \
+    -DCMAKE_C_COMPILER=clang-18                                             \
+    -DCMAKE_CXX_COMPILER=clang++-18                                         \
+    -DLLVM_USE_LINKER=lld-18                                                \
     -DCMAKE_BUILD_TYPE=Release                                              \
     -DLLVM_ENABLE_PROJECTS="clang;lld;clang-tools-extra"                    \
     -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi;compiler-rt;libunwind"         \
