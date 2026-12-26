@@ -4,8 +4,12 @@
 VERSION=$1 # Full yubihsm-shell version, tex 2.1.0
 
 mkdir dist_build; cd dist_build
-cmake ..
-make
+cmake .. || exit 1
+cmake --build . || exit 1
+# Windows source packages include the generated parsers.
+for dir in src pkcs11 yhwrap yubihsm-auth; do
+    cp "$dir/cmdline.c" "$dir/cmdline.h" "../$dir/" || exit 1
+done
 cd ..
 rm -r dist_build
 

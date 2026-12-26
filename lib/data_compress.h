@@ -21,7 +21,6 @@
 #ifndef YUBIHSM_SHELL_DATA_COMPRESS_H
 #define YUBIHSM_SHELL_DATA_COMPRESS_H
 
-#include "../common/platform-config.h"
 #include <stdlib.h>
 #include <stdint.h>
 

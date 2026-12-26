@@ -14,61 +14,22 @@
 # limitations under the License.
 #
 
-if(MSVC)
-  set(ADDITIONAL_LIBRARY ws2_32)
-endif(MSVC)
+add_executable(test_parsing test_parsing.c)
+target_link_libraries(test_parsing PRIVATE yubihsm)
 
-set (
-  SOURCE_PARSING
-  test_parsing.c
-  )
+add_executable(test_pbkdf2 test_pbkdf2.c ../../common/pkcs5.c ../../common/hash.c)
+target_link_libraries(test_pbkdf2 PRIVATE ${crypto})
 
-set (
-  SOURCE_PBKDF2
-  test_pbkdf2.c
-  ../../common/pkcs5.c
-  ../../common/hash.c
-  )
+foreach(test IN ITEMS usb_url util)
+  add_executable(test_${test} test_${test}.c ../lib_util.c)
+  target_include_directories(test_${test} PRIVATE ..)
+  if(WIN32)
+    target_sources(test_${test} PRIVATE ../../common/time_win.c)
+    target_link_libraries(test_${test} PRIVATE ws2_32)
+  endif()
+endforeach()
 
-set (
-  SOURCE_USB_URL
-  test_usb_url.c
-  ../lib_util.c
-  )
-if(MSVC)
-  set(SOURCE_USB_URL ${SOURCE_USB_URL} ../../common/time_win.c)
-endif(MSVC)
-set (
-  SOURCE_UTIL
-  test_util.c
-  ../lib_util.c
-  )
-if(MSVC)
-  set(SOURCE_UTIL ${SOURCE_UTIL} ../../common/time_win.c)
-endif(MSVC)
-include_directories (
-  ${CMAKE_CURRENT_SOURCE_DIR}/../lib
-  )
-
-add_executable (test_parsing ${SOURCE_PARSING})
-
-add_executable (test_pbkdf2 ${SOURCE_PBKDF2})
-
-add_executable (test_usb_url ${SOURCE_USB_URL})
-
-add_executable (test_util ${SOURCE_UTIL})
-
-target_link_libraries (
-  test_parsing
-  yubihsm
-  )
-
-target_link_libraries (
-  test_pbkdf2
-  # this doesn't really need libyubihsm, needs openssl/windows whatever
-  yubihsm
-  )
-
-target_link_libraries (test_usb_url ${ADDITIONAL_LIBRARY})
-
-target_link_libraries (test_util ${ADDITIONAL_LIBRARY})
+foreach(test IN ITEMS parsing pbkdf2 usb_url)
+  add_test(NAME ${test} COMMAND test_${test})
+  set_tests_properties(${test} PROPERTIES LABELS unit)
+endforeach()

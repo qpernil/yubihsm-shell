@@ -14,79 +14,10 @@
 # limitations under the License.
 #
 
-include(${CMAKE_SOURCE_DIR}/cmake/openssl.cmake)
-find_libcrypto()
-
-set (
-  SOURCE
-  ../common/hash.c
-  ../common/parsing.c
-  ../common/pkcs5.c
-  ../common/util.c
-  ../common/openssl-compat.c
-  main.c
-  )
-
-if(WIN32)
-  set(SOURCE ${SOURCE} cmdline.c)
-  include(${CMAKE_SOURCE_DIR}/cmake/getopt.cmake)
-  find_getopt()
-else(WIN32)
-  include(gengetopt)
-  add_gengetopt_files (cmdline)
-  set(SOURCE ${SOURCE} ${GGO_C})
-  message("${GGO_C}")
-endif(WIN32)
-
-include_directories (
-  ${LIBCRYPTO_INCLUDEDIR}
-  ${CMAKE_CURRENT_SOURCE_DIR}/../lib
-  ${CMAKE_CURRENT_SOURCE_DIR}/../common
-)
-
-if(${WIN32})
-  list(APPEND SOURCE ${CMAKE_CURRENT_BINARY_DIR}/version.rc)
-  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/version.rc @ONLY)
-endif(${WIN32})
-
-# NOTE(adma): required by gengetopt
-add_definitions (-DPACKAGE="yubihsm-wrap")
-add_definitions (-DVERSION="${yubihsm_shell_VERSION_MAJOR}.${yubihsm_shell_VERSION_MINOR}.${yubihsm_shell_VERSION_PATCH}")
-
-list(APPEND LCOV_REMOVE_PATTERNS "'${PROJECT_SOURCE_DIR}/yhwrap/cmdline.c'")
-
-if ("${CMAKE_C_COMPILER_ID}" STREQUAL "GNU")
-set_property(SOURCE ${GGO_C} APPEND_STRING PROPERTY COMPILE_FLAGS " -Wno-unused-but-set-variable ")
-endif()
-
-add_executable (yubihsm-wrap ${SOURCE})
-
-target_link_libraries (
-  yubihsm-wrap
-  ${LIBCRYPTO_LDFLAGS}
-  ${GETOPT_LIBS}
-  yubihsm
-  )
-
-# Set install RPATH (Darwin default from root CMakeLists.txt is correct for bin/ targets)
-if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-  set_target_properties(yubihsm-wrap PROPERTIES INSTALL_RPATH "${YUBIHSM_INSTALL_LIB_DIR}")
-endif()
-
+add_parser(yubihsm-wrap)
+add_executable(yubihsm-wrap main.c ../common/hash.c ../common/parsing.c
+               ../common/pkcs5.c ../common/util.c ../common/openssl-compat.c)
+target_include_directories(yubihsm-wrap PRIVATE ../common)
+target_link_libraries(yubihsm-wrap PRIVATE yubihsm-wrap_parser OpenSSL::Crypto yubihsm)
 add_coverage(yubihsm-wrap)
-
-install(
-  TARGETS yubihsm-wrap
-  ARCHIVE DESTINATION "${YUBIHSM_INSTALL_LIB_DIR}"
-  LIBRARY DESTINATION "${YUBIHSM_INSTALL_LIB_DIR}"
-  RUNTIME DESTINATION "${YUBIHSM_INSTALL_BIN_DIR}")
-
-if (NOT WITHOUT_MANPAGES)
-  include (help2man)
-  add_help2man_manpage (yubihsm-wrap.1 yubihsm-wrap)
-
-  add_custom_target (yubihsm-wrap-man ALL
-    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/yubihsm-wrap.1
-    )
-  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/yubihsm-wrap.1" DESTINATION "${YUBIHSM_INSTALL_MAN_DIR}/man1")
-endif ()
+install_tool(yubihsm-wrap)

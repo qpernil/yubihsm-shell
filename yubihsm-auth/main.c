@@ -26,7 +26,7 @@
 #include "pkcs5.h"
 #include "parsing.h"
 
-#include "cmdline.h"
+#include <cmdline.h>
 
 uint8_t _yh_verbosity = 0xff;
 FILE *_yh_output;

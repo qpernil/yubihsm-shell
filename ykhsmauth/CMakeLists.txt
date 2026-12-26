@@ -14,45 +14,16 @@
 # limitations under the License.
 #
 
-set (
-  SOURCE
-  error.c
-  ykhsmauth.c
-)
-
-if(WIN32)
-    set(SOURCE ${SOURCE} ${CMAKE_CURRENT_BINARY_DIR}/version.rc)
-endif(WIN32)
-
-add_library (ykhsmauth SHARED ${SOURCE})
-
-#add_definitions (-DVERSION="${yubihsm_shell_VERSION_MAJOR}.${yubihsm_shell_VERSION_MINOR}.${yubihsm_shell_VERSION_PATCH}")
-
-target_include_directories (ykhsmauth PRIVATE ${LIBPCSC_INCLUDE_DIRS})
-target_compile_options (ykhsmauth PRIVATE ${LIBPCSC_CFLAGS_OTHER})
-target_link_libraries (ykhsmauth ${LIBPCSC_LDFLAGS})
-set_target_properties (ykhsmauth PROPERTIES VERSION "${yubihsm_shell_VERSION_MAJOR}.${yubihsm_shell_VERSION_MINOR}.${yubihsm_shell_VERSION_PATCH}" SOVERSION ${yubihsm_shell_VERSION_MAJOR})
-
-if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    set_target_properties(ykhsmauth PROPERTIES INSTALL_RPATH "${YUBIHSM_INSTALL_LIB_DIR}")
+add_library(ykhsmauth SHARED error.c ykhsmauth.c)
+add_library(ykhsmauth_static STATIC error.c ykhsmauth.c)
+foreach(target IN ITEMS ykhsmauth ykhsmauth_static)
+  target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(${target} PRIVATE ${PCSC_LIBRARY})
+endforeach()
+target_compile_definitions(ykhsmauth_static PRIVATE STATIC)
+if(NOT WIN32)
+  set_target_properties(ykhsmauth_static PROPERTIES OUTPUT_NAME ykhsmauth)
 endif()
-
-add_library (ykhsmauth_static STATIC ${SOURCE})
-target_include_directories (ykhsmauth_static PRIVATE ${LIBPCSC_INCLUDE_DIRS})
-target_compile_options (ykhsmauth_static PRIVATE ${LIBPCSC_CFLAGS_OTHER})
-set_target_properties (ykhsmauth_static PROPERTIES POSITION_INDEPENDENT_CODE on OUTPUT_NAME ykhsmauth)
-set_target_properties (ykhsmauth_static PROPERTIES COMPILE_FLAGS "-DSTATIC")
-target_link_libraries (ykhsmauth_static ${LIBPCSC_LDFLAGS})
-
-configure_file(${CMAKE_CURRENT_SOURCE_DIR}/ykhsmauth.pc.in ${CMAKE_CURRENT_BINARY_DIR}/ykhsmauth.pc @ONLY)
-if(WIN32)
-    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/version.rc @ONLY)
-endif(WIN32)
-
-install(
-  TARGETS ykhsmauth
-  ARCHIVE DESTINATION "${YUBIHSM_INSTALL_LIB_DIR}"
-  LIBRARY DESTINATION "${YUBIHSM_INSTALL_LIB_DIR}"
-  RUNTIME DESTINATION "${YUBIHSM_INSTALL_BIN_DIR}")
-install(FILES ykhsmauth.h DESTINATION ${YUBIHSM_INSTALL_INC_DIR})
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ykhsmauth.pc DESTINATION ${YUBIHSM_INSTALL_PKGCONFIG_DIR})
+add_version_resource(ykhsmauth version.rc)
+install_library(ykhsmauth)
+install_api(ykhsmauth)

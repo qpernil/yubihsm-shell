@@ -21,7 +21,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../common/platform-config.h"
 
 #ifdef __WIN32
 #include <winsock.h>
@@ -32,7 +31,7 @@
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
-#include "cmdline.h"
+#include <cmdline.h>
 
 #include "parsing.h"
 #include "pkcs5.h"

@@ -16,7 +16,6 @@
 
 #include <stdint.h>
 #include <string.h>
-#include "../common/platform-config.h"
 #ifdef __WIN32
 #include <winsock.h>
 #else

@@ -14,24 +14,7 @@
 # limitations under the License.
 #
 
-find_program (BASH_PROGRAM bash)
-
-configure_file (
-  ${CMAKE_CURRENT_SOURCE_DIR}/data.txt
-  ${CMAKE_CURRENT_BINARY_DIR}/data.txt
-  COPYONLY)
-
-configure_file (
-  ${CMAKE_CURRENT_SOURCE_DIR}/sig.out
-  ${CMAKE_CURRENT_BINARY_DIR}/sig.out
-  COPYONLY)
-
-add_test(
-  NAME bash_tests
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/tests.sh
-  )
-
-add_test(
-  NAME wrapped_tests
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/wrapped_tests.sh
-  )
+configure_file(data.txt data.txt COPYONLY)
+configure_file(sig.out sig.out COPYONLY)
+add_test(NAME bash_tests COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests.sh")
+add_test(NAME wrapped_tests COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/wrapped_tests.sh")

@@ -14,141 +14,52 @@
 # limitations under the License.
 #
 
-include(${CMAKE_SOURCE_DIR}/cmake/openssl.cmake)
-find_libcrypto()
+add_parser(yubihsm_pkcs11 --conf-parser --no-handle-error --string-parser)
+target_include_directories(yubihsm_pkcs11_parser INTERFACE .)
+set(pkcs11_sources ../common/hash.c ../common/util.c ../common/parsing.c
+                   ../common/openssl-compat.c util_pkcs11.c yubihsm_pkcs11.c list.c debug_p11.c)
+add_compile_definitions(CRYPTOKI_EXPORTS VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+                        VERSION_MINOR=${PROJECT_VERSION_MINOR} VERSION_PATCH=${PROJECT_VERSION_PATCH})
 
-set(
-  SOURCE
-  ../common/hash.c
-  ../common/util.c
-  ../common/parsing.c
-  ../common/openssl-compat.c
-  util_pkcs11.c
-  yubihsm_pkcs11.c
-  list.c
-  debug_p11.c
-  )
-
-if(WIN32)
-  set(SOURCE ${SOURCE} cmdline.c ../common/time_win.c ${CMAKE_CURRENT_BINARY_DIR}/version.rc)
-  include(${CMAKE_SOURCE_DIR}/cmake/getopt.cmake)
-  find_getopt()
-else(WIN32)
-  include(gengetopt)
-  add_gengetopt_files(cmdline "--conf-parser" "--no-handle-error" "--string-parser")
-  set(SOURCE ${SOURCE} ${GGO_C})
-endif(WIN32)
-
-include_directories(
-  ${CMAKE_CURRENT_SOURCE_DIR}/../lib
-  ${CMAKE_CURRENT_SOURCE_DIR}
-  ${LIBCRYPTO_INCLUDEDIR}
-  )
-
-# NOTE(adma): required by gengetopt
-add_definitions(-DPACKAGE="yubihsm_pkcs11")
-add_definitions(-DVERSION="${yubihsm_shell_VERSION_MAJOR}.${yubihsm_shell_VERSION_MINOR}.${yubihsm_shell_VERSION_PATCH}")
-add_definitions(-DVERSION_MAJOR=${yubihsm_shell_VERSION_MAJOR})
-add_definitions(-DVERSION_MINOR=${yubihsm_shell_VERSION_MINOR})
-add_definitions(-DVERSION_PATCH=${yubihsm_shell_VERSION_PATCH})
-
-list(APPEND LCOV_REMOVE_PATTERNS "'${PROJECT_SOURCE_DIR}/pkcs11/cmdline.c'")
-
-if ("${CMAKE_C_COMPILER_ID}" STREQUAL "GNU")
-set_property(SOURCE ${GGO_C} APPEND_STRING PROPERTY COMPILE_FLAGS " -Wno-unused-but-set-variable ")
-endif()
-
-add_library(yubihsm_pkcs11 SHARED ${SOURCE})
-if (FUZZING AND ENABLE_STATIC)
-    target_sources(yubihsm_pkcs11 PUBLIC ${PROJECT_SOURCE_DIR}/lib/fuzz/yubihsm_fuzz.cc)
-    set_target_properties (yubihsm_pkcs11 PROPERTIES COMPILE_FLAGS "-DSTATIC ")
-endif()
-add_coverage (yubihsm_pkcs11)
-
-# Remove "lib" form the built target
+add_library(yubihsm_pkcs11 SHARED ${pkcs11_sources})
 set_target_properties(yubihsm_pkcs11 PROPERTIES PREFIX "")
-
-# Set install RPATH
-if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    # lib/pkcs11/ -> one level up to reach lib/ where sibling dylibs live
-    set_target_properties(yubihsm_pkcs11 PROPERTIES INSTALL_RPATH "@loader_path/..")
-else()
-    set_target_properties(yubihsm_pkcs11 PROPERTIES INSTALL_RPATH "${YUBIHSM_INSTALL_LIB_DIR}")
-endif()
-
-if(NOT MSVC)
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fvisibility=hidden")
-endif()
-add_definitions(-DCRYPTOKI_EXPORTS)
-
-if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-  # glibc provides the iconv functionality out of the box, this
-  # will probably be required on other platforms besides macOS.
-  set_target_properties(yubihsm_pkcs11 PROPERTIES LINK_FLAGS "-liconv")
-endif()
-
-target_link_libraries(
-  yubihsm_pkcs11
-  ykhsmauth
-  ${LIBCRYPTO_LDFLAGS}
-  ${GETOPT_LIBS}
-)
-
+set_target_properties(yubihsm_pkcs11 yubihsm_pkcs11_parser PROPERTIES C_VISIBILITY_PRESET hidden)
+target_link_libraries(yubihsm_pkcs11 PRIVATE yubihsm_pkcs11_parser ykhsmauth OpenSSL::Crypto)
 if(ENABLE_STATIC)
-  target_link_libraries(yubihsm_pkcs11 yubihsm_static)
+  target_link_libraries(yubihsm_pkcs11 PRIVATE yubihsm_static)
 else()
-  target_link_libraries(yubihsm_pkcs11 yubihsm)
+  target_link_libraries(yubihsm_pkcs11 PRIVATE yubihsm)
 endif()
-
 if(WIN32)
-  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/version.rc @ONLY)
-endif(WIN32)
+  target_sources(yubihsm_pkcs11 PRIVATE ../common/time_win.c)
+  add_version_resource(yubihsm_pkcs11 version.rc)
+elseif(APPLE)
+  set_target_properties(yubihsm_pkcs11 PROPERTIES INSTALL_RPATH "@loader_path/..")
+  target_link_libraries(yubihsm_pkcs11 PRIVATE Iconv::Iconv)
+endif()
+add_coverage(yubihsm_pkcs11)
 
-install(
-  TARGETS yubihsm_pkcs11
+install(TARGETS yubihsm_pkcs11
   ARCHIVE DESTINATION "${YUBIHSM_INSTALL_LIB_DIR}/pkcs11"
   LIBRARY DESTINATION "${YUBIHSM_INSTALL_LIB_DIR}/pkcs11"
   RUNTIME DESTINATION "${YUBIHSM_INSTALL_BIN_DIR}/pkcs11")
-install(FILES pkcs11.h DESTINATION "${YUBIHSM_INSTALL_INC_DIR}/pkcs11")
-install(FILES pkcs11t.h DESTINATION "${YUBIHSM_INSTALL_INC_DIR}/pkcs11")
-install(FILES pkcs11f.h DESTINATION "${YUBIHSM_INSTALL_INC_DIR}/pkcs11")
-install(FILES pkcs11y.h DESTINATION "${YUBIHSM_INSTALL_INC_DIR}/pkcs11")
+install(FILES pkcs11.h pkcs11t.h pkcs11f.h pkcs11y.h
+        DESTINATION "${YUBIHSM_INSTALL_INC_DIR}/pkcs11")
 
-add_subdirectory (tests)
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
 
-if (FUZZING)
-    include_directories(
-        ../lib/fuzz
-    )
-    add_executable(fuzz_get_attribute_value
-        # harness sources
-        fuzz/fuzz_get_attribute_value.cc
-        ../lib/fuzz/yubihsm_fuzz.cc
-        # pkcs11 sources
-        ../common/hash.c
-        ../common/util.c
-        ../common/parsing.c
-        ../common/openssl-compat.c
-        util_pkcs11.c
-        yubihsm_pkcs11.c
-        list.c
-        debug_p11.c
-        # libyubihsm sources
-        ../aes_cmac/aes.c
-        ../aes_cmac/aes_cmac.c
-        ../common/hash.c
-        ../common/pkcs5.c
-        ../common/rand.c
-        ../common/ecdh.c
-        ../common/openssl-compat.c
-        ../lib/error.c
-        ../lib/lib_util.c
-        ../lib/yubihsm.c
-        # cmdline sources
-        ${GGO_C}
-    )
-    set_target_properties (fuzz_get_attribute_value PROPERTIES COMPILE_FLAGS "-DSTATIC -fsanitize=fuzzer")
-    set_target_properties (fuzz_get_attribute_value PROPERTIES LINK_FLAGS "-fsanitize=fuzzer")
-    target_link_libraries(fuzz_get_attribute_value ykhsmauth ${LIBCRYPTO_LDFLAGS})
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-nested-anon-types")
-endif (FUZZING)
+if(FUZZING)
+  if(ENABLE_STATIC)
+    target_sources(yubihsm_pkcs11 PRIVATE ../lib/fuzz/yubihsm_fuzz.cc)
+    target_compile_definitions(yubihsm_pkcs11 PRIVATE STATIC)
+  endif()
+  add_executable(fuzz_get_attribute_value fuzz/fuzz_get_attribute_value.cc
+    ../lib/fuzz/yubihsm_fuzz.cc ${pkcs11_sources} ../aes_cmac/aes.c ../aes_cmac/aes_cmac.c
+    ../common/pkcs5.c ../common/rand.c ../common/ecdh.c ../lib/error.c ../lib/lib_util.c ../lib/yubihsm.c)
+  target_include_directories(fuzz_get_attribute_value PRIVATE ../lib ../lib/fuzz)
+  target_link_libraries(fuzz_get_attribute_value PRIVATE yubihsm_pkcs11_parser ykhsmauth OpenSSL::Crypto)
+  target_compile_options(fuzz_get_attribute_value PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wno-nested-anon-types>)
+  configure_fuzzer(fuzz_get_attribute_value)
+endif()

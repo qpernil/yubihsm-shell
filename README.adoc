@@ -21,20 +21,14 @@ The available components are:
 
 === Dependencies
 
-- cmake
-- cppcheck (optional)
-- gcov and lcov (optional)
-- gengetopt
-- help2man (optional)
-- libcrypto
-- libcurl
-- libedit
-- libusb
-- libpcsclite-dev
-- llvm/clang and friends
-- pkg-config
-- pre-commit
-- zlib
+The build requires CMake 3.15 or newer and a C11 compiler. On Unix, install
+pkg-config, OpenSSL (libcrypto), libcurl, libusb 1.0 and zlib. The full
+build also uses gengetopt, libedit, PC/SC and help2man. macOS supplies
+the PC/SC framework and libedit.
+
+Windows builds use WinHTTP and WinUSB. The library uses BCrypt by default.
+Use a source release on Windows because it includes the generated command-line
+parsers. The full MSVC build also requires OpenSSL and getopt.
 
 === Documentation
 
@@ -48,75 +42,62 @@ This repository uses https://pre-commit.com/[pre-commit].
 
 === Building
 
- $ mkdir build && cd build
- $ cmake ..
- $ make
+From the repository root, configure and build in a separate directory.
 
-Note that `ninja` builds are available as well:
+ $ cmake -S . -B build
+ $ cmake --build build --parallel
 
- $ mkdir build && cd build
- $ cmake -GNinja ..
- $ ninja
+Pass `-G Ninja` to the configure command to use Ninja. Install with
+`cmake --install build`. To select an installation prefix, pass
+`-DCMAKE_INSTALL_PREFIX=/path/to/prefix` when configuring.
 
-The binaries will be located in `build` directory. To install them on the system, run the following command. Note that this
-step may require admin privileges on some systems (e.g. `sudo` on Linux)
+Each CMake run prints a build summary with the selected dependency versions.
+Pass `-DVERBOSE_CMAKE=ON` to see compiler options and installation paths.
 
- $ make install
+CMake selects the optimization level for each build type. Release builds
+enable link-time optimization (LTO) on supported non-MSVC toolchains.
+Use `-DDISABLE_LTO=ON` when building static libraries for a different
+linker or compiler toolchain.
 
-IMPORTANT: Building from source on Windows should be made with the source from the source release package and not
-directly from the cloned repository. This is due to the `gengetopt` library not being available for Windows.
+CMake discovers OpenSSL through `FindOpenSSL`. To select a Homebrew version,
+use a new build directory for each version.
 
-Manpages are built by default using `help2man`. It is possible to skip this step with:
+ $ cmake -S . -B build-3 -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
+ $ cmake --build build-3 --parallel
 
- $ mkdir build && cd build
- $ cmake -DWITHOUT_MANPAGES=1 ..
- $ make
+The following options can be combined when configuring.
 
-It is possible to build the libraries and binaries with static linking, this can be enabled with:
-
-  $ mkdir build && cd build
-  $ cmake -DENABLE_STATIC=1 ..
-  $ make
+* `-DBUILD_ONLY_LIB=ON` builds libyubihsm and its USB and HTTP connectors.
+* `-DENABLE_STATIC=ON` also builds a static libyubihsm and, in a full build,
+  a shell linked to the static libraries.
+* `-DENABLE_CERT_COMPRESS=OFF` omits certificate compression and zlib.
+* `-DWITHOUT_MANPAGES=ON` skips help2man and manual pages.
+* `-DBUILD_TESTING=OFF` omits the test programs and CTest registration.
+  The examples are still available in full builds.
 
 === Linting
 
-There is a `cppcheck` target that runs the source through `cppcheck`
+With cppcheck installed, run the following command.
 
- $ make cppcheck
+ $ cmake --build build --target cppcheck
 
 === Testing
 
-PKCS#11 tests can be run using https://github.com/Yubico/pkcs11test[pkcs11test].
+Run the library unit tests without a connector or hardware from the build directory.
 
-The tool must be already built, and the path to the resulting binary
-must be in your `PATH`, or `PKCS11TEST_PATH` must be set.
+ $ cd build
+ $ ctest -L unit --output-on-failure
 
-The programs found in the `/examples` directory are also used as tests.
+The full suite includes examples and integration tests that create and
+delete objects. Use a dedicated test device. The PKCS#11 suite also
+requires https://github.com/Yubico/pkcs11test[pkcs11test] in `PATH`
+or in the directory specified by `PKCS11TEST_PATH`.
 
-The tests can be run via
+The default connector is `http://localhost:12345`. Run the full suite
+from the build directory with that connector or select direct USB.
 
- $ make test
-
-Or using ctest directly
-
- $ ctest
-
-By default the tests expect a local connector running at `http://localhost:12345`.
-A different connector for the tests can be specified by setting the
-`DEFAULT_CONNECTOR_URL` environment variable.
-For example, to run tests using direct USB (i.e., without a connector) use
-
- $ DEFAULT_CONNECTOR_URL="yhusb://" ctest
-
-If you are building `yubihsm-shell` with `ninja`, the following is available:
-
- $ ninja test
-
-The test output can be found in `.../yubihsm-shell/build/Testing/Temporary/LastTest{,sFailed}.log`.
-
-Direct command-line output can be obtained with
-
- $ ctest -V
+ $ ctest --output-on-failure
+ $ DEFAULT_CONNECTOR_URL="yhusb://" ctest --output-on-failure
 
 ==== Coverage
 

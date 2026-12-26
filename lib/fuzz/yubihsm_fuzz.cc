@@ -25,7 +25,6 @@ extern "C" {
 #include "yubihsm.h"
 #include "internal.h"
 #include "debug_lib.h"
-#include "../common/platform-config.h"
 #include "../common/pkcs5.h"
 #include "../common/hash.h"
 #include "../aes_cmac/aes.h"

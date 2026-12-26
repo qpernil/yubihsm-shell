@@ -14,13 +14,6 @@
 # limitations under the License.
 #
 
-find_program (BASH_PROGRAM bash)
-
-add_test(
-  NAME engine_tests
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/engine_tests.sh
-  )
-
 set(
   SKIPPED_TESTS
   Slot.NoInit
@@ -155,165 +148,31 @@ set(
   Duals/DualSecretKeyTest.DigestEncrypt/5
   Init.InitArgsBadReserved
   )
-string(REPLACE ";" ":" SKIPPED_TESTS_STR "${SKIPPED_TESTS}")
+if(BASH_PROGRAM)
+  if(DEFINED ENV{PKCS11TEST_PATH} AND NOT EXISTS "$ENV{PKCS11TEST_PATH}/pkcs11test")
+    message(FATAL_ERROR "PKCS11TEST_PATH does not contain pkcs11test")
+  endif()
+  add_test(NAME engine_tests COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/engine_tests.sh")
+  add_test(NAME pkcs11test COMMAND "${BASH_PROGRAM}" "${CMAKE_CURRENT_SOURCE_DIR}/pkcs11test.sh")
+  list(JOIN SKIPPED_TESTS ":" skip_filter)
+  string(SUBSTRING "${CMAKE_SHARED_LIBRARY_SUFFIX}" 1 -1 extension)
+  set_property(TEST pkcs11test PROPERTY ENVIRONMENT
+    "SKIPPED_TESTS=${skip_filter}" "BINDIR=${PROJECT_BINARY_DIR}" "LIBEXT=${extension}")
+endif()
 
-if (DEFINED ENV{PKCS11TEST_PATH})
-  if (NOT EXISTS $ENV{PKCS11TEST_PATH}/pkcs11test)
-    message(FATAL_ERROR "PKCS11TEST_PATH defined, but $ENV{PKCS11TEST_PATH}/pkcs11test doesn't exist")
-  endif ()
-else ()
-  message(WARNING "PKCS11TEST_PATH not defined, assuming that pkcs11test is in PATH")
-endif ()
-
-message(STATUS "Using PKCS11_TESTER: $ENV{PKCS11TEST_PATH}/pkcs11test")
-
-if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-  set(LIBEXT "dylib")
-elseif (${CMAKE_SYSTEM_NAME} MATCHES "FreeBSD")
-  set(LIBEXT "so")
-elseif (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
-  set(LIBEXT "so")
-elseif (${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-  set(LIBEXT "dll")
-endif ()
-
-add_test(
-  NAME pkcs11test
-  COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/pkcs11test.sh
-  )
-
-set_property(
-  TEST pkcs11test
-  APPEND PROPERTY ENVIRONMENT
-  SKIPPED_TESTS=${SKIPPED_TESTS_STR})
-
-set_property(
-  TEST pkcs11test
-  APPEND PROPERTY ENVIRONMENT
-  BINDIR=${CMAKE_BINARY_DIR})
-
-set_property(
-  TEST pkcs11test
-  APPEND PROPERTY ENVIRONMENT
-  LIBEXT=${LIBEXT})
-
-set (
-  SOURCE_ECDH_DERIVE
-  ecdh_derive_test.c
-  common.c
-  )
-
-set (
-        SOURCE_ECDH_SP800
-        ecdh_sp800_test.c
-        common.c
-)
-
-set (
-  SOURCE_AES_ENCRYPT
-  aes_encrypt_test.c
-  common.c
-  )
-
-set (
-  SOURCE_RSA_ENC_TEST
-  rsa_enc_test.c
-  common.c
-  )
-
-set (
-        SOURCE_RSA_PSS_SIGN_TEST
-        pss_sign_test.c
-        common.c
-)
-
-set (
-        SOURCE_ASYM_WRAP_TEST
-        asym_wrap_test.c
-        common.c
-)
-
-set (
-        SOURCE_PKCS11_INTERFACES_TEST
-        pkcs11_interfaces_test.c
-        common.c
-)
-
-if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-add_executable (aes_encrypt_test ${SOURCE_AES_ENCRYPT})
-add_executable (ecdh_derive_test ${SOURCE_ECDH_DERIVE})
-add_executable (ecdh_sp800_test ${SOURCE_ECDH_SP800})
-
-target_link_libraries(
-  aes_encrypt_test
-  "-ldl")
-
-add_test (
-  NAME aes_encrypt_test
-  COMMAND ${CMAKE_CURRENT_BINARY_DIR}/aes_encrypt_test ${CMAKE_CURRENT_BINARY_DIR}/../yubihsm_pkcs11.${LIBEXT}
-  )
-set_tests_properties(aes_encrypt_test PROPERTIES SKIP_RETURN_CODE 64)
-
-target_link_libraries (
-  ecdh_derive_test
-  ${LIBCRYPTO_LDFLAGS}
-  "-ldl")
-
-target_link_libraries (
-        ecdh_sp800_test
-        ${LIBCRYPTO_LDFLAGS}
-        "-ldl")
-
-add_test (
-  NAME ecdh_derive_test
-  COMMAND ${CMAKE_CURRENT_BINARY_DIR}/ecdh_derive_test ${CMAKE_CURRENT_BINARY_DIR}/../yubihsm_pkcs11.${LIBEXT}
-  )
-
-add_test (
-        NAME ecdh_sp800_test
-        COMMAND ${CMAKE_CURRENT_BINARY_DIR}/ecdh_sp800_test ${CMAKE_CURRENT_BINARY_DIR}/../yubihsm_pkcs11.${LIBEXT}
-)
-
-if (NOT ${LIBCRYPTO_VERSION} VERSION_LESS 1.1)
-  add_executable (rsa_enc_test ${SOURCE_RSA_ENC_TEST})
-  target_link_libraries (
-          rsa_enc_test
-          ${LIBCRYPTO_LDFLAGS}
-          "-ldl")
-  add_test (
-          NAME rsa_enc_test
-          COMMAND ${CMAKE_CURRENT_BINARY_DIR}/rsa_enc_test ${CMAKE_CURRENT_BINARY_DIR}/../yubihsm_pkcs11.${LIBEXT}
-  )
-
-
-  add_executable (pss_sign_test ${SOURCE_RSA_PSS_SIGN_TEST})
-  target_link_libraries (
-          pss_sign_test
-          ${LIBCRYPTO_LDFLAGS}
-          "-ldl")
-  add_test (
-          NAME pss_sign_test
-          COMMAND ${CMAKE_CURRENT_BINARY_DIR}/pss_sign_test ${CMAKE_CURRENT_BINARY_DIR}/../yubihsm_pkcs11.${LIBEXT}
-  )
-
-  add_executable (asym_wrap_test ${SOURCE_ASYM_WRAP_TEST})
-  target_link_libraries (
-          asym_wrap_test
-          ${LIBCRYPTO_LDFLAGS}
-          "-ldl")
-  add_test (
-          NAME asym_wrap_test
-          COMMAND ${CMAKE_CURRENT_BINARY_DIR}/asym_wrap_test ${CMAKE_CURRENT_BINARY_DIR}/../yubihsm_pkcs11.${LIBEXT}
-  )
-
-  add_executable (pkcs11_interfaces_test ${SOURCE_PKCS11_INTERFACES_TEST})
-  target_link_libraries (
-          pkcs11_interfaces_test
-          "-ldl")
-  add_test (
-          NAME pkcs11_interfaces_test
-          COMMAND ${CMAKE_CURRENT_BINARY_DIR}/pkcs11_interfaces_test ${CMAKE_CURRENT_BINARY_DIR}/../yubihsm_pkcs11.${LIBEXT}
-  )
-endif(NOT ${LIBCRYPTO_VERSION} VERSION_LESS 1.1)
-
-endif(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+if(NOT WIN32)
+  set(tests aes_encrypt_test ecdh_derive_test ecdh_sp800_test)
+  if(OPENSSL_VERSION VERSION_GREATER_EQUAL 1.1)
+    list(APPEND tests rsa_enc_test pss_sign_test asym_wrap_test pkcs11_interfaces_test)
+  endif()
+  foreach(test IN LISTS tests)
+    add_executable(${test} ${test}.c common.c)
+    target_include_directories(${test} PRIVATE .. ../../lib)
+    target_link_libraries(${test} PRIVATE ${CMAKE_DL_LIBS})
+    if(NOT test MATCHES "^(aes_encrypt|pkcs11_interfaces)_test$")
+      target_link_libraries(${test} PRIVATE OpenSSL::Crypto)
+    endif()
+    add_test(NAME ${test} COMMAND ${test} "$<TARGET_FILE:yubihsm_pkcs11>")
+  endforeach()
+  set_tests_properties(aes_encrypt_test PROPERTIES SKIP_RETURN_CODE 64)
+endif()
