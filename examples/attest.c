@@ -54,7 +54,6 @@ static void print_extension(X509_EXTENSION *extension) {
                            0x01, 0x82, 0xc4, 0x0a, 0x04, 0x09};
 
   const ASN1_OBJECT *a_object = X509_EXTENSION_get_object(extension);
-  const ASN1_OCTET_STRING *a_value = X509_EXTENSION_get_data(extension);
   uint8_t object[1024];
   uint8_t *ptr = object;
   if (i2d_ASN1_OBJECT(a_object, NULL) > 1024) {
@@ -65,11 +64,12 @@ static void print_extension(X509_EXTENSION *extension) {
 
   uint8_t value[1024];
   ptr = value;
-  if (i2d_ASN1_OCTET_STRING(a_value, NULL) > 1024) {
+  if (i2d_ASN1_OCTET_STRING(X509_EXTENSION_get_data(extension), NULL) > 1024) {
     printf("Extension value to long.\n");
     return;
   }
-  unsigned int value_len = i2d_ASN1_OCTET_STRING(a_value, &ptr);
+  unsigned int value_len =
+    i2d_ASN1_OCTET_STRING(X509_EXTENSION_get_data(extension), &ptr);
 
   if (object_len == sizeof(version) &&
       memcmp(object, version, sizeof(version)) == 0) {
