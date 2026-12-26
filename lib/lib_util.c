@@ -90,7 +90,8 @@ void parse_status_data(char *data, yh_connector *connector) {
       unsigned long v_pat = 0;
 
       str = str + strlen(VERSION_STR);
-      if (sscanf(str, "%lu.%lu.%lu", &v_maj, &v_min, &v_pat) <= 3) {
+      if (sscanf(str, "%lu.%lu.%lu", &v_maj, &v_min, &v_pat) < 1 ||
+          v_maj > UINT8_MAX || v_min > UINT8_MAX || v_pat > UINT8_MAX) {
         DBG_ERR("Unable to parse version string");
         continue;
       }

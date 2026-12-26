@@ -225,6 +225,11 @@ message("LIBCRYPTO_VERSION: ${LIBCRYPTO_VERSION}")
 
 add_subdirectory (lib)
 
+if(TARGET test_util)
+  add_test(NAME util COMMAND test_util)
+  set_tests_properties(util PROPERTIES LABELS unit)
+endif()
+
 if(NOT BUILD_ONLY_LIB)
   add_subdirectory (pkcs11)
 
