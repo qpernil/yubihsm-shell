@@ -28,7 +28,10 @@ cp -r $INPUT/* .
 %build
 rm -rf build
 mkdir build && cd build
-$CMAKE -DRELEASE_BUILD=1 -DWITHOUT_YKYH=1 -DWITHOUT_MANPAGES=1 -DYUBIHSM_INSTALL_LIB_DIR="%{buildroot}/%{_prefix}/lib64/" -DYUBIHSM_INSTALL_INC_DIR="%{buildroot}/%{_prefix}/include/" -DYUBIHSM_INSTALL_BIN_DIR="%{buildroot}/%{_prefix}/bin/" -DYUBIHSM_INSTALL_MAN_DIR="%{buildroot}/%{_prefix}/man/" -DYUBIHSM_INSTALL_PKGCONFIG_DIR="%{buildroot}/%{_prefix}/lib64/pkgconfig/" ..
+$CMAKE -DRELEASE_BUILD=1 -DWITHOUT_MANPAGES=1 \
+       -DCMAKE_INSTALL_PREFIX="%{_prefix}" -DCMAKE_INSTALL_LIBDIR="%{_libdir}" \
+       -DYUBIHSM_INSTALL_PKGCONFIG_DIR="%{_libdir}/pkgconfig" \
+       -DCMAKE_SKIP_INSTALL_RPATH=ON ..
 make
 
 #Would be nice to use %license, but that macro does not seem to work on Centos, so the license needs to be installed manually
@@ -37,12 +40,7 @@ make
 rm -rf %{buildroot}
 mkdir -p  %{buildroot}
 cd build
-make install
-chrpath -r %{_libdir} %{buildroot}/%{_bindir}/yubihsm-shell
-chrpath -r %{_libdir} %{buildroot}/%{_bindir}/yubihsm-wrap
-chrpath -r %{_libdir} %{buildroot}/%{_bindir}/yubihsm-auth
-chrpath -r %{_libdir} %{buildroot}/%{_libdir}/libykhsmauth.so
-chrpath -r %{_libdir} %{buildroot}/%{_libdir}/pkcs11/yubihsm_pkcs11.so
+make install DESTDIR="%{buildroot}"
 mkdir -p %{buildroot}/%{_prefix}/share/licenses/%{name}
 install -m 0644 ../LICENSE %{buildroot}/%{_prefix}/share/licenses/%{name}
 
