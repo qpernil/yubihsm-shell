@@ -19,5 +19,8 @@ add_executable(yubihsm-wrap main.c ../common/hash.c ../common/parsing.c
                ../common/pkcs5.c ../common/util.c ../common/openssl-compat.c)
 target_include_directories(yubihsm-wrap PRIVATE ../common)
 target_link_libraries(yubihsm-wrap PRIVATE yubihsm-wrap_parser OpenSSL::Crypto yubihsm)
+if(WIN32)
+  target_link_libraries(yubihsm-wrap PRIVATE ws2_32)
+endif()
 add_coverage(yubihsm-wrap)
 install_tool(yubihsm-wrap)
