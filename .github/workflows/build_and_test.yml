@@ -297,12 +297,12 @@ jobs:
       matrix:
         include:
           - os: macos-15-intel
-          - os: macos-15-xlarge
+          - os: macos-15
 
     steps:
 
       - name: install dependencies using brew
-        run: brew install gengetopt help2man libedit opensc
+        run: brew install gengetopt help2man libedit libusb opensc
 
       - name: clone the Yubico/yubihsm-shell repository
         uses: actions/checkout@v4

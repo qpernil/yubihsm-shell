@@ -90,9 +90,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest-large
+          - os: macos-15-intel
             arch: amd
-          - os: macos-latest-xlarge
+          - os: macos-15
             arch: arm
     env:
       VERSION: 2.8.0
@@ -110,7 +110,7 @@ jobs:
       - name: Install dependecies
         run: |
           brew update
-          brew install gengetopt help2man zlib
+          brew install gengetopt help2man libusb zlib
           brew install openssl@3.5
 
       - name: Build and make PKG installer
