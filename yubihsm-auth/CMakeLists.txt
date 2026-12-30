@@ -19,6 +19,7 @@ add_executable(yubihsm-auth main.c ../common/parsing.c ../common/pkcs5.c ../comm
 target_include_directories(yubihsm-auth PRIVATE ../common ../lib)
 target_link_libraries(yubihsm-auth PRIVATE yubihsm-auth_parser OpenSSL::Crypto ykhsmauth)
 if(WIN32)
+  target_sources(yubihsm-auth PRIVATE ../common/time_win.c)
   target_link_libraries(yubihsm-auth PRIVATE bcrypt)
 endif()
 install_tool(yubihsm-auth)

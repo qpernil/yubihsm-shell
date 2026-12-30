@@ -19,6 +19,9 @@ target_link_libraries(test_parsing PRIVATE yubihsm)
 
 add_executable(test_pbkdf2 test_pbkdf2.c ../../common/pkcs5.c ../../common/hash.c)
 target_link_libraries(test_pbkdf2 PRIVATE ${crypto})
+if(WIN32 AND NOT WIN32_BCRYPT)
+  target_sources(test_pbkdf2 PRIVATE ../../common/time_win.c)
+endif()
 
 foreach(test IN ITEMS usb_url util)
   add_executable(test_${test} test_${test}.c ../lib_util.c)
