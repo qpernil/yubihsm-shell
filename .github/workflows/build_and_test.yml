@@ -342,6 +342,47 @@ jobs:
         run: |
           ./resources/release/macos/shell/check_hardening.sh "build/src/yubihsm-shell"
 
+  virtual_hsm:
+    name: Build virtual YubiHSM connector
+    if: github.repository == 'qpernil/yubihsm-shell'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      # Cargo resolves these path dependencies as siblings of pkcs11rs.
+      - uses: actions/checkout@v4
+        with:
+          repository: qpernil/pkcs11rs
+          ref: ef6647fa53c9fcc0dd176ec048c210bf57528122
+          path: pkcs11rs
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: qpernil/virtual-yubihsm
+          ref: d801c10fe4afbd990a6a695f509dd6390b2e94e8
+          path: virtual-yubihsm
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: qpernil/software-key-core
+          ref: 7657ef333815fb72650d5e2218e511fc997b1bcd
+          path: software-key-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: qpernil/virtual-yubikey
+          ref: bde32dbbc70c73e24e36dafa22d1502f64a46a6f
+          path: virtual-yubikey
+          persist-credentials: false
+      - name: Build with the YubiHSM 2 firmware profile
+        working-directory: pkcs11rs
+        run: cargo build --release --locked -p pkcs11rs-connector --no-default-features --features firmware-yubihsm2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: virtual-yubihsm-connector
+          path: pkcs11rs/target/release/pkcs11rs-connector
+          if-no-files-found: error
+
   test:
     strategy:
       fail-fast: false
@@ -355,7 +396,9 @@ jobs:
     name: run unit tests
     runs-on: ubuntu-latest
     container: ${{ matrix.environment }}
-    needs: [build_debian_derivatives, build_centos_fedora]
+    needs: [build_debian_derivatives, build_centos_fedora, virtual_hsm]
+    # Outside this fork the connector build is skipped and the hardware tests still run.
+    if: ${{ !cancelled() && !failure() }}
 
     steps:
 
@@ -365,12 +408,12 @@ jobs:
         if: ${{ matrix.environment == 'ubuntu:24.04' }}
         run: |
           apt update
-          apt install -q -y build-essential cmake python3 python3-pip python3-setuptools python3-venv curl libedit2 libpcsclite1 libengine-pkcs11-openssl opensc swig libssl3 zlib1g-dev
+          apt install -q -y build-essential cmake python3 python3-pip python3-setuptools python3-venv curl libusb-1.0-0 libedit2 libpcsclite1 libengine-pkcs11-openssl opensc swig libssl3 zlib1g-dev
 
       - name: install dependencies from package management (rpm based)
         if: ${{ matrix.environment == 'fedora:45' }}
         run: |
-          yum install -y gawk gcc gcc-c++ cmake python3-devel python3-pip python3-setuptools curl libedit gengetopt openssl libcurl pcsc-lite swig which zlib-devel crypto-policies-scripts opensc
+          yum install -y gawk gcc gcc-c++ cmake python3-devel python3-pip python3-setuptools curl libedit gengetopt openssl libcurl libusb1 pcsc-lite swig which zlib-devel crypto-policies-scripts opensc
 
       - name: prepare name for download-artifact action
         env:
@@ -388,7 +431,19 @@ jobs:
       - name: decompress yubihsm-shell.tar.gz
         run: tar xfz yubihsm-shell.tar.gz
 
+      - name: Download virtual YubiHSM connector
+        if: github.repository == 'qpernil/yubihsm-shell'
+        uses: actions/download-artifact@v4
+        with:
+          name: virtual-yubihsm-connector
+          path: ${{ runner.temp }}/virtual-hsm
+
+      - name: Start isolated virtual YubiHSM
+        if: github.repository == 'qpernil/yubihsm-shell'
+        run: bash yubihsm-shell/.ci/virtual-hsm.sh start
+
       - name: prepare ghostunnel
+        if: github.repository != 'qpernil/yubihsm-shell'
         env:
           TLSPWD: ${{ secrets.TLSKEY }}
           # GODEBUG required for ghostunnel to temporarily enable Common Name matching
@@ -443,7 +498,10 @@ jobs:
         env:
           DOCKER_IMAGE: ${{ matrix.environment }}
         run: |
-          if [ $DOCKER_IMAGE = "debian:11" ]; then
+          if [ -n "$VIRTUAL_HSM_PID" ]; then
+            # The virtual device has its own wrapped format and lacks SSH signing.
+            ctest --output-on-failure --no-tests=error -E '^(wrapped_tests|ssh)$'
+          elif [ $DOCKER_IMAGE = "debian:11" ]; then
             # we skip the engine tests (for now) since it ships with a broken curl version
             ctest --output-on-failure -E engine
           elif [ $DOCKER_IMAGE = "centos:7" ]; then
@@ -491,8 +549,12 @@ jobs:
               $GITHUB_WORKSPACE/yubihsm-shell/build/pkcs11/yubihsm_pkcs11.so
 
 
+      - name: Stop virtual YubiHSM
+        if: always() && env.VIRTUAL_HSM_PID != ''
+        run: bash yubihsm-shell/.ci/virtual-hsm.sh stop
+
       - name: cleanup
-        if: ${{ always() }}
+        if: always() && github.repository != 'qpernil/yubihsm-shell'
         run: |
           if [ -n "$DEFAULT_CONNECTOR_URL" ]; then
             curl -s http://localhost:12345/dispatcher/release?connector=$DEFAULT_CONNECTOR_URL
@@ -592,6 +654,8 @@ jobs:
           ./src/yubihsm-shell --help | grep "Usage: yubihsm-shell"
 
   openssl_fips_build:
+    needs: virtual_hsm
+    if: ${{ !cancelled() && !failure() }}
     name: Build with OpenSSL in FIPS mode
     runs-on: ubuntu-latest
     steps:
@@ -738,7 +802,19 @@ jobs:
 
           ./src/yubihsm-shell --help | grep "Usage: yubihsm-shell"
 
+      - name: Download virtual YubiHSM connector
+        if: github.repository == 'qpernil/yubihsm-shell'
+        uses: actions/download-artifact@v4
+        with:
+          name: virtual-yubihsm-connector
+          path: ${{ runner.temp }}/virtual-hsm
+
+      - name: Start isolated virtual YubiHSM
+        if: github.repository == 'qpernil/yubihsm-shell'
+        run: bash .ci/virtual-hsm.sh start
+
       - name: prepare ghostunnel
+        if: github.repository != 'qpernil/yubihsm-shell'
         env:
           TLSPWD: ${{ secrets.TLSKEY }}
           # GODEBUG required for ghostunnel to temporarily enable Common Name matching
@@ -772,8 +848,12 @@ jobs:
           ./yubihsm-shell --connector "$DEFAULT_CONNECTOR_URL" -a get-device-info
           ./yubihsm-shell --connector "$DEFAULT_CONNECTOR_URL" -p password -a list-objects
 
+      - name: Stop virtual YubiHSM
+        if: always() && env.VIRTUAL_HSM_PID != ''
+        run: bash .ci/virtual-hsm.sh stop
+
       - name: Release the HSM connector
-        if: ${{ always() }}
+        if: always() && github.repository != 'qpernil/yubihsm-shell'
         run: |
           if [ -n "$DEFAULT_CONNECTOR_URL" ]; then
             curl -fsS --get --data-urlencode "connector=$DEFAULT_CONNECTOR_URL" http://localhost:12345/dispatcher/release

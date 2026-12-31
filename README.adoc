@@ -90,7 +90,7 @@ Run the library unit tests without a connector or hardware from the build direct
 
 The full suite includes examples and integration tests that create and
 delete objects. Use a dedicated test device. The PKCS#11 suite also
-requires https://github.com/Yubico/pkcs11test[pkcs11test] in `PATH`
+requires https://github.com/YubicoLabs/pkcs11test[pkcs11test] in `PATH`
 or in the directory specified by `PKCS11TEST_PATH`.
 
 The default connector is `http://localhost:12345`. Run the full suite
@@ -98,6 +98,14 @@ from the build directory with that connector or select direct USB.
 
  $ ctest --output-on-failure
  $ DEFAULT_CONNECTOR_URL="yhusb://" ctest --output-on-failure
+
+On the `qpernil/yubihsm-shell` fork, the Ubuntu, Fedora and OpenSSL FIPS
+jobs in `Build and Test` each run a disposable `virtual-yubihsm` through
+`pkcs11rs-connector` on loopback with physical discovery disabled.
+The FIPS job tests the client with OpenSSL's FIPS provider. The virtual
+device uses the `firmware-yubihsm2` profile. CTest excludes only
+`wrapped_tests` (physical wrapped-object format) and `ssh` (SSH certificate
+signing). The hardware workflow retains the full test suite.
 
 ==== Coverage
 
