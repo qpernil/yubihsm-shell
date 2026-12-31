@@ -657,7 +657,9 @@ jobs:
     needs: virtual_hsm
     if: ${{ !cancelled() && !failure() }}
     name: Build with OpenSSL in FIPS mode
-    runs-on: ubuntu-latest
+    # The HTTP backend loads the system libcurl into a process using OpenSSL
+    # 3.0.9. Use a 3.0-based runner to avoid dependencies on newer symbols.
+    runs-on: ubuntu-24.04
     steps:
       - name: clone the Yubico/yubihsm-shell repository
         uses: actions/checkout@v4
@@ -843,8 +845,9 @@ jobs:
         env:
           OPENSSL_CONF: ${{ github.workspace }}/openssl/ssl/openssl.cnf
           OPENSSL_MODULES: ${{ github.workspace }}/openssl/lib/ossl-modules
-          #LD_LIBRARY_PATH: ${{ github.workspace }}/openssl/lib
+          LD_LIBRARY_PATH: ${{ github.workspace }}/openssl/lib
         run: |
+          ldd ./yubihsm-shell | grep -F "libcrypto.so.3 => $GITHUB_WORKSPACE/openssl/lib/libcrypto.so.3"
           ./yubihsm-shell --connector "$DEFAULT_CONNECTOR_URL" -a get-device-info
           ./yubihsm-shell --connector "$DEFAULT_CONNECTOR_URL" -p password -a list-objects
 
