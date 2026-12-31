@@ -302,7 +302,7 @@ jobs:
     steps:
 
       - name: install dependencies using brew
-        run: brew install gengetopt help2man libedit libusb opensc
+        run: brew install gengetopt help2man libedit libusb opensc openssl@3.5
 
       - name: clone the Yubico/yubihsm-shell repository
         uses: actions/checkout@v4
@@ -317,7 +317,7 @@ jobs:
           
           mkdir build
           cd build
-          cmake -DCMAKE_BUILD_TYPE=Release ..
+          cmake -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3.5)" ..
           cmake --build .
 
       - name: Test loading PKCS11 module
@@ -334,7 +334,7 @@ jobs:
         run: |
           mkdir build-static
           cd build-static
-          cmake -DENABLE_STATIC=ON -DCMAKE_BUILD_TYPE=Release ..
+          cmake -DENABLE_STATIC=ON -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3.5)" ..
           cmake --build .
 
       - name: check binaries for hardening
@@ -657,9 +657,7 @@ jobs:
     needs: virtual_hsm
     if: ${{ !cancelled() && !failure() }}
     name: Build with OpenSSL in FIPS mode
-    # The HTTP backend loads the system libcurl into a process using OpenSSL
-    # 3.0.9. Use a 3.0-based runner to avoid dependencies on newer symbols.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: clone the Yubico/yubihsm-shell repository
         uses: actions/checkout@v4
@@ -683,17 +681,8 @@ jobs:
                             jq                    \
                             zlib1g-dev
 
-      - name: Install OpenSSL with FIPS module from source
-        run: |
-          set -x
-          cd $GITHUB_WORKSPACE
-          wget -nv https://github.com/openssl/openssl/archive/refs/tags/openssl-3.0.9.tar.gz
-          tar -xzf openssl-3.0.9.tar.gz
-          cd openssl-openssl-3.0.9
-          ./Configure enable-fips linux-x86_64 shared --prefix=$GITHUB_WORKSPACE/openssl --openssldir=$GITHUB_WORKSPACE/openssl/ssl --libdir=lib
-          make -j"$(nproc)"
-          sudo make install_sw install_ssldirs install_fips VERSION="3.0.9"
-          sudo chown -R $(id -u):$(id -g) $GITHUB_WORKSPACE/openssl
+      - name: Install OpenSSL 3.5 LTS with the FIPS provider
+        run: bash .ci/install-openssl-fips.sh "$GITHUB_WORKSPACE/openssl"
 
       - name: Configure OpenSSL to run in strict FIPS mode
         run: |
@@ -799,7 +788,7 @@ jobs:
         run: |
           set -x
           mkdir build; cd build
-          PKG_CONFIG_PATH=$GITHUB_WORKSPACE/openssl/lib/pkgconfig cmake .. -DVERBOSE_CMAKE=ON
+          cmake .. -DOPENSSL_ROOT_DIR="$GITHUB_WORKSPACE/openssl" -DVERBOSE_CMAKE=ON
           make
 
           ./src/yubihsm-shell --help | grep "Usage: yubihsm-shell"

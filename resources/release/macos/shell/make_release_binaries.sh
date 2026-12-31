@@ -36,7 +36,7 @@ LICENSE_DIR=$OUTPUT/$CMAKE_INSTALL_PREFIX/share/licenses/yubihsm-shell
 ## Build binaries
 cd $SOURCE_DIR
 mkdir build; cd build
-cmake -DRELEASE_BUILD=1 ..
+cmake -DRELEASE_BUILD=1 -DOPENSSL_ROOT_DIR="$BREW_LIB/openssl@3.5" ..
 make
 make install DESTDIR="$OUTPUT"
 

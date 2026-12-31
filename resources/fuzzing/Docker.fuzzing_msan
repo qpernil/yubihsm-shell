@@ -55,7 +55,7 @@ ENV LDFLAGS="-fsanitize=memory -stdlib=libc++ -lc++abi -lc++ -L/llvm-msan/instal
 RUN mkdir /openssl-msan
 WORKDIR /openssl-msan
 
-RUN git clone -b openssl-3.0.10 --depth 1 https://github.com/openssl/openssl.git
+RUN git clone -b openssl-3.5.10 --depth 1 https://github.com/openssl/openssl.git
 WORKDIR /openssl-msan/openssl
 
 RUN ./config --debug no-tests                                               \

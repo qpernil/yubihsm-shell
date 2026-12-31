@@ -223,17 +223,8 @@ jobs:
                             jq                    \
                             zlib1g-dev
 
-      - name: Install OpenSSL with FIPS module from source
-        run: |
-          set -x
-          cd $GITHUB_WORKSPACE
-          wget -nv https://github.com/openssl/openssl/archive/refs/tags/openssl-3.5.8.tar.gz
-          tar -xzf openssl-3.5.8.tar.gz
-          cd openssl-openssl-3.5.8
-          ./Configure enable-fips linux-x86_64 shared --prefix=$GITHUB_WORKSPACE/openssl-fips --openssldir=$GITHUB_WORKSPACE/openssl-fips/ssl --libdir=lib
-          make -j"$(nproc)"
-          sudo make install_sw install_ssldirs install_fips VERSION="3.5.8"
-          sudo chown -R $(id -u):$(id -g) $GITHUB_WORKSPACE/openssl-fips
+      - name: Install OpenSSL 3.5 LTS with the FIPS provider
+        run: bash .ci/install-openssl-fips.sh "$GITHUB_WORKSPACE/openssl-fips"
 
       - name: Configure OpenSSL to run in strict FIPS mode
         run: |
@@ -346,7 +337,7 @@ jobs:
         run: |
           set -x
           mkdir build; cd build
-          PKG_CONFIG_PATH=$GITHUB_WORKSPACE/openssl-fips/lib/pkgconfig cmake .. -DVERBOSE_CMAKE=ON
+          cmake .. -DOPENSSL_ROOT_DIR="$GITHUB_WORKSPACE/openssl-fips" -DVERBOSE_CMAKE=ON
           make
 
           ./src/yubihsm-shell --help | grep "Usage: yubihsm-shell"

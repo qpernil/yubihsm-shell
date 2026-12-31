@@ -8,6 +8,7 @@ on:
 jobs:
   build_and_push:
     name: Build and Push
+    if: github.repository == 'Yubico/yubihsm-shell'
 
     runs-on: ubuntu-latest
 

@@ -59,10 +59,14 @@ enable link-time optimization (LTO) on supported non-MSVC toolchains.
 Use `-DDISABLE_LTO=ON` when building static libraries for a different
 linker or compiler toolchain.
 
-CMake discovers OpenSSL through `FindOpenSSL`. To select a Homebrew version,
-use a new build directory for each version.
+CMake discovers OpenSSL through `FindOpenSSL`. The macOS builds, FIPS tests
+and MemorySanitizer image use OpenSSL 3.5 LTS. Linux distribution builds
+and Windows vcpkg builds use their package versions. Separate compatibility
+jobs build with OpenSSL 1.1 and LibreSSL.
 
- $ cmake -S . -B build-3 -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
+To select a Homebrew version, use a new build directory for each version.
+
+ $ cmake -S . -B build-3 -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3.5)"
  $ cmake --build build-3 --parallel
 
 The following options can be combined when configuring.
