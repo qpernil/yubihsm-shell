@@ -28,8 +28,6 @@ set(
   ReadOnlySessionTest.CreateKeyPairObjects
   ReadOnlySessionTest.CreateSecretKeyAttributes
   ReadOnlySessionTest.SignVerifyRecover
-  ReadOnlySessionTest.GenerateKeyInvalid
-  ReadOnlySessionTest.GenerateKeyPairInvalid
   ReadOnlySessionTest.WrapUnwrap
   ReadOnlySessionTest.WrapInvalid
   ReadOnlySessionTest.UnwrapInvalid
@@ -139,7 +137,6 @@ set(
   Digests/DigestTest.DigestKeyInvalid/4
   Signatures/SignTest.SignVerify/0
   Signatures/SignTest.SignFailVerifyWrong/0
-  Signatures/SignTest.SignFailVerifyShort/0
   Duals/DualSecretKeyTest.DigestEncrypt/0
   Duals/DualSecretKeyTest.DigestEncrypt/1
   Duals/DualSecretKeyTest.DigestEncrypt/2
